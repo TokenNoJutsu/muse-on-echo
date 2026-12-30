@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Day dial</title>
+<style>
+@font-face{font-family:Cabin;src:url(Cabin.ttf);font-weight:400 700;font-stretch:75% 100%}
+html,body{margin:0;width:960px;height:480px;overflow:hidden}
+svg{display:block;font-family:Cabin;font-kerning:normal;user-select:none;-webkit-user-select:none}
+[data-med]{cursor:pointer;outline:none;-webkit-tap-highlight-color:transparent}
+[data-med]:focus-visible .hit{stroke:#fff;stroke-width:4}
+.strip{transition:transform .28s ease-in}
+.strip.gone{transform:translateX(560px)}
+@media (prefers-reduced-motion:reduce){.strip{transition:none}}
+</style>
+<body>
+<svg id="s" width="960" height="480" viewBox="0 0 960 480"></svg>
+<script>
+const state=new URLSearchParams(location.search).get('state')||'home', svg=document.getElementById('s');
+
+/* colours: one set by day, one after sunset, same roles.
+   Yellow means one thing only: a medicine that is due and not taken. */
+const DAY  ={wall:'#56301D',plate:'#F3F4EF',ink:'#1D120C',light:'#DAD6CB',dark:'#A99D90',block:'#56301D',on:'#FBF7EE',soft:'#E3CCB6',wait:'#FAB92C',muse:'#B5215F',rest:'#93857A'};
+const NIGHT={wall:'#25150D',plate:'#432B20',ink:'#F0DDC0',light:'#735340',dark:'#614334',block:'#F0DDC0',on:'#F0DDC0',soft:'#C2A98F',wait:'#E0A52E',muse:'#DC5E90',rest:'#8A6C59'};
+const INK=DAY.ink;
+
+/* the data, in hours since midnight; an event without an end is a moment */
+const EVENTS=[{n:'Standup',a:9.5,b:9.75},{n:'Dentist',a:10.5,b:11.25},{n:'Quarterly planning',a:14,b:15.5},{n:'Dinner with Sam',a:18.5,b:20},{n:'Pick up the car',a:32.25}];
+const MEDS=[{n:'Morning meds',a:8},{n:'Evening meds',a:20}];
+const SUN=[[7+22/60,16.75],[31+22/60,40.75]];
+const S={
+ home:   {now:8+10/60, deg:'38°',sky:'Partly cloudy'},
+ voice:  {now:8+11/60, says:['You have the dentist','at 10:30, then','quarterly planning at 2.','Your evening meds','are due at 8.'],names:['Dentist','Quarterly planning']},
+ evening:{now:20+40/60,deg:'31°',sky:'Clear',done:[8.2],timer:['Tea','3:12 left']},
+ clear:  {now:8+10/60, deg:'38°',sky:'Partly cloudy',done:[8+10/60]},      // home, just after the tap
+ night:  {now:22.25,   deg:'31°',sky:'Clear',done:[8.2,20+41/60]}          // later that evening, nothing open
+}[state];
+(S.done||[]).forEach((t,i)=>MEDS[i].done=t);
+const now=S.now, c=now>=SUN[0][0]&&now<SUN[0][1]?DAY:NIGHT;
+
+const half=t=>Math.floor(t/12)%2?'pm':'am';
+const clock=t=>{const m=Math.round(t*60);return (Math.floor(m/60)%12||12)+':'+String(m%60).padStart(2,'0')};
+const full=t=>clock(t)+' '+half(t);
+const neat=(t,size)=>`${clock(t)}<tspan font-size="${size}"> ${half(t)}</tspan>`;
+/* a time says am or pm as soon as it is not in the same half of the day as now */
+const when=(t,size)=>Math.floor(t/12)===Math.floor(now/12)?clock(t):neat(t,size);
+
+/* ---------- the dial ---------- */
+const X=240,Y=240,PLATE=234,OUT=178,T0=62,T1=18,SPAN=11,FAR=9;
+const rad=a=>(a-90)*Math.PI/180, xy=(r,a)=>[X+r*Math.cos(rad(a)),Y+r*Math.sin(rad(a))];
+const P=(r,a)=>xy(r,a).map(v=>v.toFixed(2)).join(' ');
+const nowA=now%12*30, minA=(now%1)*360, thick=u=>T0+(T1-T0)*u/SPAN;
+
+function draw(){
+const out=[],add=s=>out.push(s);
+const text=(x,y,s,size,o={})=>add(`<text x="${x}" y="${y}" font-size="${size}" font-weight="${o.w||500}" fill="${o.f||c.on}" text-anchor="${o.a||'start'}" style="font-stretch:${o.s||100}%"${o.id?` id="${o.id}"`:''}${o.max?` data-max="${o.max}"`:''}>${s}</text>`);
+/* a piece of the ring; u = hours from now, d = drawn in by d px. If the event
+   goes on past the end of the ring, the piece ends in a point. */
+function band(u0,u1,d=0,point){
+  const a=[],b=[],n=Math.max(2,Math.ceil((u1-u0)*10)),e=d/160*180/Math.PI,A=u=>nowA+u*30,to=point?u1-.11:u1;
+  for(let i=0;i<=n;i++){const u=u0+(to-u0)*i/n,s=i==0?e:i==n&&!point?-e:0;a.push(P(OUT-d,A(u)+s));b.unshift(P(OUT-thick(u)+d,A(u)+s))}
+  if(point)a.push(P(OUT-thick(u1)/2,A(u1)));
+  return 'M'+a.concat(b).join('L')+'Z';
+}
+const clip=(a,b)=>[Math.max(0,a-now),Math.min(SPAN,b-now)];
+const cut=u=>add(`<path d="M${P(OUT+1,nowA+u*30)}L${P(OUT-thick(u)-1,nowA+u*30)}" stroke="${c.plate}" stroke-width="3"/>`);
+
+add(`<rect width="960" height="480" fill="${c.wall}"/>`);
+add(`<circle cx="${X}" cy="${Y}" r="${PLATE}" fill="${c.plate}"/>`);
+
+/* the ring: the next eleven hours, darker where it is dark outside. The hour
+   behind the hand stays bare, so nothing coming can look like something missed. */
+add(`<path d="${band(0,SPAN)}" fill="${c.dark}"/>`);
+for(const [a,b] of SUN){const [u,v]=clip(a,b);if(v>u)add(`<path d="${band(u,v)}" fill="${c.light}"/>`)}
+for(let h=Math.ceil(now);h<now+SPAN;h++)cut(h-now);
+for(const e of EVENTS){
+  const w=e.a-now>FAR?.06:.035,a=e.b?e.a:e.a-w,b=e.b||e.a+w,[u,v]=clip(a,b);          // a moment is a thin mark
+  if(v<=u||e.a-now>SPAN)continue;
+  const past=b-now>SPAN,col=S.names?(S.names.includes(e.n)?c.muse:c.rest):c.block;
+  if(e.a-now>FAR){                                                    // more than nine hours away: hollow
+    add(`<path d="${band(u,v)}" fill="${c.plate}" stroke="${c.plate}" stroke-width="2"/>`);
+    add(`<path d="${band(u,v,1.75,past)}" fill="${c.plate}" stroke="${col}" stroke-width="3.5" stroke-linejoin="round"/>`);
+  }else add(`<path d="${band(u,v)}" fill="${col}"/>`);
+  cut(u);if(!past)cut(v);
+}
+/* a medicine that is not due yet is an empty ring */
+for(const m of MEDS){const u=m.a-now;if(m.done||u<=0||u>SPAN)continue;
+  const [x,y]=xy(OUT-thick(u)/2,m.a%12*30);add(`<circle cx="${x}" cy="${y}" r="11" fill="${c.plate}" stroke="${c.ink}" stroke-width="4"/>`)}
+for(let h=1;h<=12;h++){const [x,y]=xy(206,h*30);text(x.toFixed(1),(y+15).toFixed(1),h,44,{f:c.ink,a:'middle',w:600,s:h>9?88:100})}
+
+/* Muse: the pin in the middle. When she speaks it swells and her voice unwinds
+   from it in one broad line: newest at the pin, width = loudness, the last turn
+   follows the inside of the ring and runs out where the words began. */
+const talk=!!S.says, PIN=talk?30:15, U0=-9.5, U1=10.7;
+function voice(to){
+  const loud=[.8,1,.4,.95,.35,1,.55,.9,.3,.85,.45,1,.4],a=[],b=[];let open=false;
+  const at=k=>{const i=Math.floor(k),f=(1-Math.cos(Math.PI*(k-i)))/2,g=j=>loud[j%loud.length];return g(i)*(1-f)+g(i+1)*f};
+  const edge=u=>{if(u>=0)return OUT-thick(u)-10;                      // along the ring
+    const t=1-u/U0,q=OUT-T0-10,m=(T0-T1)/SPAN*-U0;return PIN*(1+2*t)*(1-t)**2+q*t*t*(3-2*t)+m*t*t*(t-1)};   // from the pin out to it
+  for(let u=U0;u<=to+.001;u+=.05){
+    const born=Math.min(1,Math.max(0,(u-U0-1.2)/5.5)),die=Math.min(1,(U1-u)/3.2);
+    const w=(10+30*born*born*(3-2*born))*Math.sin(die*Math.PI/2)*(1-born*.32*(1-at((u-U0)*.45)));
+    a.push(P(edge(u),nowA+u*30));
+    const low=edge(u)-w;                                              // the gap starts as a point on the edge of the pin
+    if(!open)b.unshift(P(PIN-6,nowA+u*30));
+    if(open||(open=low>PIN+.2))b.unshift(P(low,nowA+u*30));
+  }
+  add(`<path d="M${a.concat(b).join('L')}Z" fill="${c.muse}"/>`);
+}
+if(talk)voice(U1);
+
+/* hands: the hour hand is broad, the minute hand thin and always on top, each
+   with an edge of plate. The hour hand carries the medicine that is due. */
+const due=MEDS.filter(m=>!m.done&&m.a<=now), E=92;
+const hand=(A,d,e)=>add(`<path transform="rotate(${A.toFixed(2)} ${X} ${Y})" d="${d}" fill="${c.ink}" stroke="${c.plate}" stroke-width="${e*2}" paint-order="stroke" stroke-linejoin="round"/>`);
+hand(nowA,due.length
+  ?`M${X-8} ${Y}L${X-8} ${Y-E+20}A21.5 21.5 0 0 1 ${X-11} ${Y-E-18.5}L${X} ${Y-134}L${X+11} ${Y-E-18.5}A21.5 21.5 0 0 1 ${X+8} ${Y-E+20}L${X+8} ${Y}Z`
+  :`M${X-8} ${Y}L${X-12} ${Y-100}L${X} ${Y-134}L${X+12} ${Y-100}L${X+8} ${Y}Z`,4.5);
+if(due.length){const [x,y]=xy(E,nowA);add(`<circle cx="${x}" cy="${y}" r="16" fill="${c.wait}"/>`)}
+hand(minA,`M${X-4.5} ${Y}L${X-3.5} ${Y-186}L${X+3.5} ${Y-186}L${X+4.5} ${Y}Z`,4);
+if(talk){const at=((minA-nowA)/30%12+12)%12-12,end=U0+4;voice(Math.abs(at-end)<.9?at+.9:end)}   // the pin and the root of her voice lie over the hands
+add(`<circle cx="${X}" cy="${Y}" r="${PIN}" fill="${c.muse}"/>`);
+
+/* ---------- beside the dial ---------- */
+const L=514,R=934,STRIP=386,COL=133;
+text(L-4,82,clock(now).replace(':','<tspan dy="-6">:</tspan><tspan dy="6">')+'</tspan>',94,{w:600});
+if(S.deg){text(R,82,S.deg,56,{a:'end'});text(L,118,'Tuesday, January 12',26,{f:c.soft});text(R,118,S.sky,26,{a:'end',f:c.soft})}
+
+const taken=MEDS.filter(m=>m.done).reverse();
+if(talk)S.says.forEach((s,i)=>text(L,154+i*53,s,48,{w:600,s:81}));
+else{
+  const list=[...EVENTS,...MEDS.filter(m=>!m.done)].filter(e=>e.a>now&&e.a<24).sort((p,q)=>p.a-q.a);
+  const head=S.timer||(list.length?(e=>[when(e.a,40),e.n])(list.shift()):0);
+  if(head){text(L,186,head[0],56,{f:c.soft,id:'h1'});text(L,186,head[1],56,{w:600,id:'h2'})}
+  if(list.length>2)taken.splice(due.length?0:1);                      // coming events go before older ticks
+  const room=taken.length>(due.length?0:1)?2:4, more=list.length>room?list.length-room+1:0;
+  if(more){const m=list.slice(room-1).find(e=>MEDS.includes(e));list.length=room-1;if(m&&!list.some(e=>MEDS.includes(e)))list[room-2]=m}   // a medicine is never hidden in "more"
+  list.forEach((e,i)=>{const y=235+i*42.5;text(L,y,when(e.a,26),36,{f:c.soft,s:94,max:COL-14});text(L+COL,y,e.n,36,{w:600,s:94,max:R-L-COL})});
+  if(more)text(L+COL,235+list.length*42.5,`and ${more} more`,36,{f:c.soft,s:94});
+  if(!list.length){const t=EVENTS.find(e=>e.a>=24),y=head?0:-50;
+    if(t){text(L,236+y,'Tomorrow at '+full(t.a),28,{f:c.soft});text(L,(head?276:242),t.n,head?40:56,{w:600,max:R-L})}
+    else text(L,head?240:200,'Nothing more today',36,{f:c.soft})}
+}
+
+/* medicines: due is the yellow strip cut around the plate; taken is a filled disc
+   with a tick, which takes the place of the strip */
+const button=(m,cls,label)=>add(`<g class="${cls}" data-med="${MEDS.indexOf(m)}" role="button" tabindex="0" aria-label="${m.n}, ${label}">`);
+if(!talk||!due.length)taken.slice(0,due.length?1:2).forEach((m,i)=>{
+  const low=!due.length&&!i, y=low?433:336, fresh=low&&Math.abs(now-m.done)<1/60;
+  button(m,'taken','taken '+full(m.done)+', tap to undo');
+  add(`<rect class="hit" x="${L-10}" y="${y-(low?44:38)}" width="${R-L+20}" height="${low?86:76}" fill="${c.wall}"/>`);
+  add(`<circle cx="${L+22}" cy="${y}" r="22" fill="${c.on}"/><path d="M${L+11} ${y+1}l8 8.5 14-17.5" fill="none" stroke="${c.wall}" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>`);
+  text(L+58,y+(fresh?-3:11.5),`${m.n} taken ${neat(m.done,25)}`,34,{s:83});
+  if(fresh)text(L+58,y+29,'Tap to undo',26,{f:c.soft});
+  add('</g>');
+});
+if(due.length){const m=due[0],r=248,x=X+Math.sqrt(r*r-(STRIP-Y)**2),x2=X+Math.sqrt(r*r-Y*Y);
+  button(m,'strip','due '+full(m.a)+', tap when taken');
+  add(`<path class="hit" d="M960 ${STRIP}L${x} ${STRIP}A${r} ${r} 0 0 1 ${x2} 480L960 480Z" fill="${c.wait}"/>`);
+  add(`<circle cx="${L+22}" cy="433" r="19" fill="none" stroke="${INK}" stroke-width="6"/>`);
+  text(L+58,430,m.n,40,{f:INK,w:700,s:due.length>1?86:100,max:R-L-58-(due.length>1?130:0)});text(L+58,462,`Due ${full(m.a)}, tap when taken`,26,{f:INK});
+  if(due.length>1)text(R,430,`and ${due.length-1} more`,26,{f:INK,a:'end'});
+  add('</g>')}
+svg.innerHTML=out.join('');
+
+/* names that are too long get narrower first, then a little smaller, and only then
+   end in three dots; nothing runs off the edge of the glass */
+const h1=svg.querySelector('#h1'),h2=svg.querySelector('#h2');
+if(h2){const x=h1.getComputedTextLength()+17;h2.setAttribute('x',L+x);h2.dataset.max=R-L-x}
+svg.querySelectorAll('[data-max]').forEach(t=>{
+  const size=+t.getAttribute('font-size'),wide=()=>t.getComputedTextLength()>+t.dataset.max;
+  for(let w=parseFloat(t.style.fontStretch);wide()&&w>78;)t.style.fontStretch=(w-=4)+'%';
+  for(let z=size;wide()&&z>Math.max(34,size*.72);)t.setAttribute('font-size',z-=2);
+  if(!t.childElementCount)for(let all=t.textContent,n=all.length;wide()&&n>1;)t.textContent=all.slice(0,--n).trimEnd()+'…'});
+}
+draw();document.fonts.load('600 40px Cabin').then(draw);
+
+/* a tap on the strip: it leaves to the right and the ticked line takes its place;
+   a tap on that line brings the strip back */
+let busy=false;
+function toggle(g){if(busy)return;const m=MEDS[g.dataset.med],calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(!m.done){m.done=now;if(calm)return draw();busy=true;g.classList.add('gone');setTimeout(()=>{busy=false;draw()},290);return}
+  const had=svg.querySelector('.strip');delete m.done;draw();const s=svg.querySelector('.strip');
+  if(calm||had||!s)return;
+  s.style.transition='none';s.classList.add('gone');s.getBoundingClientRect();s.style.transition='';s.classList.remove('gone')}
+svg.addEventListener('click',e=>{const g=e.target.closest('[data-med]');if(g)toggle(g)});
+svg.addEventListener('keydown',e=>{const g=e.target.closest('[data-med]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();toggle(g)}});
+</script>
+</body>
+</html>

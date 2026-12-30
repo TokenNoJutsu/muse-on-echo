@@ -1,0 +1,21 @@
+#!/usr/bin/expect -f
+# Runs the pinned firebreak "twrp" command: unlocks the Echo and stops in TWRP. REWRITES THE BOOTLOADER.
+# Answers its one question once. If it asks again, the first attempt failed, so it answers no and stops.
+set timeout 900
+set asked 0
+if {[info exists env(FIREBREAK)]} { set cmd $env(FIREBREAK) } else {
+  set cmd "caffeinate -dims uvx --python 3.12 --from $env(HOME)/Workspace/echo-show5-kit/firebreak-2.0.1-py3-none-any.whl firebreak twrp --no-update-check --verbose"
+}
+eval spawn -noecho $cmd
+expect {
+  "Unlock the Echo Show 5 (2nd Generation)? Type yes or no: " {
+    if {$asked} { send "no\r"; expect eof; puts "\nRESULT asked twice, stopped"; exit 3 }
+    set asked 1; send "yes\r"; exp_continue
+  }
+  "Type yes or no: " { send "no\r"; expect eof; puts "\nRESULT unexpected question, answered no"; exit 4 }
+  timeout { send "\003"; puts "\nRESULT timed out"; exit 5 }
+  eof
+}
+set r [lindex [wait] 3]
+puts "\nRESULT firebreak exit $r"
+exit $r

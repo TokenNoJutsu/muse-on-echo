@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Window</title>
+<style>
+@font-face{font-family:"National Park";src:url("NationalPark.ttf") format("truetype");font-weight:200 800}
+html,body{margin:0;padding:0;width:960px;height:480px;overflow:hidden;background:#143F45}
+svg{display:block;font-family:"National Park";font-weight:600;-webkit-user-select:none;user-select:none}
+[data-med]{cursor:pointer;-webkit-tap-highlight-color:transparent;outline:none}
+[data-med]:focus-visible .hit{stroke:#FFF6DC;stroke-width:3}
+</style>
+</head>
+<body>
+<svg id="w" width="960" height="480" viewBox="0 0 960 480" xmlns="http://www.w3.org/2000/svg"></svg>
+<script>
+document.fonts.load('600 28px "National Park"').then(()=>{
+/* How wide each digit of the clock is, in thousandths of its size (National Park, weight 800). */
+const DIGITS={'0':680,'1':537,'2':611,'3':597,'4':656,'5':593,'6':616,'7':575,'8':619,'9':625,':':295};
+
+const STATE = new URLSearchParams(location.search).get('state') || 'home';
+
+/* ---------- what the app knows ---------- */
+const EVENTS = [
+  {t:'Standup',            from:9.5,  to:9.75,  start:'9:30 am',  end:'9:45 am'},
+  {t:'Dentist',            from:10.5, to:11.25, start:'10:30 am', end:'11:15 am'},
+  {t:'Quarterly planning', from:14,   to:15.5,  start:'2:00 pm',  end:'3:30 pm'},
+  {t:'Dinner with Sam',    from:18.5, to:20,    start:'6:30 pm',  end:'8:00 pm'}
+];
+const TOMORROW = [{t:'Pick up the car', from:24+8.25, to:24+8.5, start:'Tomorrow 8:15 am'}];   /* no end is known: one window */
+const S = {
+  home:   {now:8+10/60, clock:'8:10', half:'am', temp:'38°', sky:'Partly cloudy', cloudy:true, meds:['due','later']},
+  voice:  {now:8+11/60, clock:'8:11', half:'am', temp:'38°', sky:'Partly cloudy', cloudy:true, meds:['due','later'],
+           words:['You have the dentist at 10:30,','then quarterly planning at 2.','Your evening meds are due at 8.']},
+  evening:{now:20+40/60, clock:'8:40', half:'pm', temp:'31°', sky:'Clear', dark:true, moon:true, meds:['8:12 am','due'], timer:['Tea','3:12']},
+  night:  {now:23.5, clock:'11:30', half:'pm', temp:'29°', sky:'Clear', dark:true, late:true, meds:['8:12 am','8:40 pm']}
+}[STATE];
+
+/* ---------- inks: one set per time of day ---------- */
+const DAY = {
+  sky:['#FFF2C6','#F8E7B2','#E3E4C0','#C2D9CB','#A2C9CC'], orb:'#FFFFFF',
+  cloud:'#FBFBF2',
+  far:'#7FA9AF', down:'#1F4D3F', downLit:'#7F9C56', downMid:'#2A5B46', downLow:'#1A4337', chalk:'#FFFAEA',
+  field:'#DCCB82', meadow:'#E9DDA2', shadow:'#7F9468', shadowM:'#CFC48C', crown:'#B4AC74', quiet:'#665E33', beam:'none',
+  bank:'#12363B', ink:'#0F3035', onBank:'#FFF6DC',
+  wall:'#3D6F78', wallLit:'#FFF3CB', roof:'#17393F', roofLit:'#6E969A', win:'#FFE07A', winOff:'#28525A',
+  wood:'#3B4A3A', track:'#17393F', loco:'#0E2A30', locoLit:'#4D7A80', coach:'#B6352A', coachRoof:'#7C231D', mast:'#6F979A', pane:'#FFF3CB', base:'#B7A56B', over:['#17393F','#2B565E','#C9CDB4'], sign:'#FFF6DC', signDim:'#FFF6DC', green:'#1F7F55', lamp:'#FFF3CB'
+};
+const NIGHT = {
+  sky:['#3E667F','#2B526C','#22475F','#1A3B52','#143046'], orb:'#FBF1CC',
+  far:'#1C4055', down:'#10312F', downLit:'#2C5A55', downMid:'#163E3B', downLow:'#0D2A29', chalk:'#F6ECCB',
+  field:'#23494F', meadow:'#1A3E47', shadow:'#15323A', shadowM:'#14333D', crown:'#153640', quiet:'#8FA9AB', beam:'#FFE3A0',
+  bank:'#081B24', ink:'#F6ECCB', onBank:'#F6ECCB',
+  wall:'#0D252E', wallLit:'#3A626C', roof:'#091C24', roofLit:'#2A4F5A', win:'#FFC64F', winOff:'#1B3E48',
+  wood:'#0A2129', track:'#081B24', loco:'#050F14', locoLit:'#6D97A2', coach:'#8F2D26', coachRoof:'#5C1C19', mast:'#406A76', pane:'#DDBB77', base:'#17363F', over:['#0B2226','#0E282C','#27494F'], sign:'#FFF6DC', signDim:'#E9E0C4', green:'#1F7F55', lamp:'#FFF3CB'
+};
+/* for the bedroom: the same land with almost no light in it */
+const DEEP = {
+  sky:['#081620','#081620','#081620','#081620','#081620'], orb:'none', far:'#0A1B26',
+  down:'#040C0E', downLit:'#040C0E', downMid:'#040C0E', downLow:'#030A0B', chalk:'#AA9A76',
+  field:'#08171D', meadow:'#07141A', shadow:'#07141A', shadowM:'#07141A', crown:'#0A1C23', quiet:'#7E8780', beam:'#C99A4A',
+  bank:'#03090C', ink:'#9E8F6C', onBank:'#8C8064',
+  wall:'#0F2127', wallLit:'#1B343B', roof:'#0A181D', win:'#C8892B', winOff:'#0F2127',
+  wood:'#050F13', track:'#02070A', loco:'#010405', locoLit:'#2C4650', coach:'#3F1614', coachRoof:'#290E0D', mast:'#16303A', pane:'#7F6B43', base:'#0B1A20', over:['#0A181D','#0F2127','#1B343B'], sign:'#82775C', signDim:'#A09370', green:'#12412E', lamp:'#C9A867'
+};
+const C = S.late ? DEEP : S.dark ? NIGHT : DAY;
+const AMBER=S.late?'#B97F28':'#F7B52C', AMBER2=S.late?'#6E4A16':'#B87614', IVORY='#FFF6DC', DARK='#0F3035', STEAM=S.late?'#15242B':S.dark?'#A9C4CC':'#FFFFFF', STEAM2=S.late?'#0D1A20':S.dark?'#6F919C':'#C9DEDF', SPEECH=S.late?'#C2B28C':DARK;
+
+/* ---------- drawing helpers ---------- */
+let out='';
+const el=(n,a,inner)=>{out+='<'+n+Object.entries(a).map(([k,v])=>` ${k}="${v}"`).join('')+(inner===undefined?'/>':'>'+inner+'</'+n+'>');};
+const path=(d,fill,a={})=>el('path',{d,fill,...a});
+const line=(d,c,w,a={})=>el('path',{d,fill:'none',stroke:c,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round',...a});
+const rect=(x,y,w,h,fill,a={})=>el('rect',{x,y,width:w,height:h,fill,...a});
+const circ=(x,y,r,fill,a={})=>el('circle',{cx:x,cy:y,r,fill,...a});
+const text=(s,x,y,size,fill,a={})=>el('text',{x,y,'font-size':size,fill,...a},s);
+const clip=(id,d,fn)=>{out+=`<clipPath id="${id}"><path d="${d}"/></clipPath><g clip-path="url(#${id})">`;fn();out+='</g>';};
+
+/* the day line: 6 am at x 40, 55 px an hour. when the train has come to x 690 it stays there and the land slides past, so there is always ground ahead of it.
+   from 9 pm the night line: 8 pm at x 40, 58 px an hour, up to 11 am. the train has come in again from the left. */
+const AHEAD=690, SLIDE=S.late?0:Math.max(0,40+(S.now-6)*55-AHEAD);
+const X=h=>S.late?40+(h-20)*58:40+(h-6)*55-SLIDE;
+const Y=x=>304-12*(1-((x-480)/480)**2);              /* the line bends a little over the land */
+const TILT=x=>Math.atan((Y(x+4)-Y(x-4))/8)*180/Math.PI;
+const NOW=X(S.now), SIDE=S.now>12?-1:1, LATE=SIDE<0;   /* after noon the light comes from the right and shadows fall left */
+const WIND=NOW<480?1:-1;                                /* steam always drifts to where there is room for words */
+
+/* ---------- sky: flat rings of light round the real place of the sun or moon ---------- */
+const orb = S.dark ? {x:906,y:172,r:23} : {x:NOW-3,y:192-176*Math.sin(Math.PI*(S.now-7.367)/(16.75-7.367)),r:31};
+rect(0,0,960,480,C.sky[4]);
+if(!S.late)(S.dark?[520,360,222]:[640,400,205,92]).forEach((r,i)=>circ(orb.x,orb.y,r,C.sky[3-i]));
+/* the moon of January 12: five days old, thin, low in the west, about an hour before it sets. later there is none */
+if(S.moon) path(`M0,${-orb.r} A${orb.r},${orb.r} 0 0 1 0,${orb.r} A${orb.r*1.16},${orb.r*1.16} 0 0 0 0,${-orb.r}Z`,C.orb,{transform:`translate(${orb.x},${orb.y}) rotate(38)`});
+if(!S.dark) circ(orb.x,orb.y,orb.r,C.orb);
+if(S.dark)[[58,40,1.6],[150,22,1.8],[232,46,1.3],[338,16,1.6],[470,18,1.4],[566,26,1.9],[668,58,1.4],[716,24,1.7],[884,34,1.4],[930,92,1.6]].forEach(s=>circ(...s,S.late?'#5F6F74':'#DCE6D8'));
+
+/* one cloud, flat underneath, when the weather says so */
+const cloud=(x,y,k)=>out+=`<g transform="translate(${x},${y}) scale(${k})"><path d="M-14,0 C6,-5 22,-6 34,-5 C40,-17 62,-21 76,-12 C84,-24 116,-25 126,-10 C140,-14 154,-9 160,-4 C178,-6 200,-4 216,0 Z" fill="${C.cloud}"/><path d="M14,4 C60,1 120,1 178,4 C140,8 60,9 14,4Z" fill="${C.cloud}"/></g>`;
+if(S.cloudy)cloud(530,46,.8);
+
+/* ---------- far country ---------- */
+path('M0,214 C50,198 110,196 170,206 L700,206 C750,194 800,196 850,204 C890,210 930,200 960,196 V300 H0Z',C.far);
+
+/* ---------- fields left and right, ploughed along the slope ---------- */
+path('M0,226 C50,216 110,222 170,240 V310 H0Z',C.field);
+path('M690,250 C760,214 850,212 960,222 V310 H690Z',C.field);
+
+/* ---------- everything upright throws its shadow the same way ---------- */
+const shade=(y,fn)=>{out+=`<g transform="matrix(1,0,${-SIDE*.95},-.36,${SIDE*.95*y},${1.36*y})">`;fn();out+='</g>';};
+
+/* ---------- one bare tree: it is winter ---------- */
+const crown=(x,y,h)=>`M${x},${y-h} C${x+h*.3},${y-h*.98} ${x+h*.36},${y-h*.5} ${x+h*.22},${y-h*.32} C${x+h*.1},${y-h*.22} ${x-h*.1},${y-h*.22} ${x-h*.22},${y-h*.32} C${x-h*.36},${y-h*.5} ${x-h*.3},${y-h*.98} ${x},${y-h}Z`;
+const tree=(x,y,h)=>{
+  shade(y,()=>{path(crown(x,y,h),C.shadow);line(`M${x},${y} V${y-h*.4}`,C.shadow,h*.07);});
+  path(crown(x,y,h),C.crown);
+  let d='';for(let i=0;i<9;i++){const t=.24+i*.075,s=i%2?1:-1,l=h*(.4-.03*i),a=(44-i*3)*Math.PI/180,x1=x+s*Math.sin(a)*l*.92,y1=y-h*t-Math.cos(a)*l*.92,q=(u,k)=>`${(x+s*l*u).toFixed(1)},${(y-h*t-l*k).toFixed(1)}`;
+    d+=`M${x},${y-h*t} Q${q(.4,.2)} ${x1.toFixed(1)},${y1.toFixed(1)}`;d+=`M${q(.34,.24)} L${q(.3,.8)}`;}
+  line(d,C.wood,Math.max(.9,h*.016));path(`M${x-h*.032},${y} L${x-h*.008},${y-h*.93} H${x+h*.008} L${x+h*.032},${y}Z`,C.wood);
+};
+if(!S.words)tree(842,238,40);
+
+/* ---------- the hill with the time cut into it ---------- */
+const DOWN='M0,318 C66,300 112,258 142,196 C168,142 196,98 254,66 C300,42 360,30 430,34 C520,38 598,60 646,104 C690,146 716,196 778,228 C838,256 904,262 980,272 V318Z';
+path(DOWN,C.down);
+clip('down',DOWN,()=>{
+  /* three flat tones: the flank in the light, the body, the foot */
+  path('M0,318 C130,268 290,246 440,246 C640,246 800,276 980,304 V318Z',C.downLow);
+  if(S.late){/* no light falls on it */}
+  else if(LATE){path('M500,26 C606,62 648,112 676,152 C706,196 760,240 980,284 V20Z',C.downMid);path('M560,26 C640,72 672,120 698,154 C730,196 780,240 980,276 V20Z',C.downLit);}
+  else{path('M40,318 C140,284 168,214 192,164 C220,108 276,66 380,28 H0 V318Z',C.downMid);path('M20,318 C116,282 146,214 168,164 C194,108 238,68 320,28 H0 V318Z',C.downLit);}
+});
+
+/* ---------- clock, cut into the turf like a chalk figure ---------- */
+const R=1900, MID=412, sag=x=>R-Math.sqrt(R*R-(x-MID)**2);       /* the figures follow the round of the hill */
+const adv=[...S.clock].reduce((n,ch)=>n+DIGITS[ch],0)/1000, SIZE=Math.min(180,424/adv), BASE=198;
+if(!S.words){
+  let gx=MID-adv*SIZE/2; const xs=[],ys=[],rs=[];
+  for(const ch of S.clock){const w=DIGITS[ch]*SIZE/1000, m=gx+w/2, a=(m-MID)/R;xs.push((m-Math.cos(a)*w/2).toFixed(1));ys.push((BASE+sag(m)-Math.sin(a)*w/2).toFixed(1));rs.push((a*180/Math.PI).toFixed(2));gx+=w;}
+  text(S.clock,xs.join(' '),ys.join(' '),SIZE,C.chalk,{rotate:rs.join(' '),'font-weight':800,stroke:C.chalk,'stroke-width':.8});
+  el('path',{id:'round',d:`M${MID-300},${236+sag(MID-300)} A${R},${R} 0 0 1 ${MID+300},${236+sag(MID+300)}`,fill:'none'});
+  out+=`<text font-size="28" fill="${C.chalk}" text-anchor="middle"><textPath href="#round" startOffset="50%">Tuesday, January 12</textPath></text>`;
+}
+
+/* ---------- a running timer: the light goes on in the signal box beside the line ---------- */
+const BOX=96;
+if(S.timer){
+  const x=BOX, W=C.roof;
+  out+=`<g transform="translate(0,${S.words?46:0})">`;
+  path(`M${x-70},190 H${x+70} V320 H${x-70}Z`,C.base);
+  line(`M${x+58},197 L${x-42},300`,W,5);line(`M${x+58},180 V197 M${x+38},196 L${x-46},282 M${x+18},238 V217 M${x-12},269 V248 M${x-42},300 V279`,W,1.8);
+  rect(x-84,96,168,98,W);rect(x-90,191,180,6,W);
+  rect(x+36,48,12,24,W);path(`M${x-92},99 L${x-66},66 H${x+66} L${x+92},99Z`,W);
+  line(`M${x-90},98.5 H${x+90}`,C.wallLit,2);
+  /* one row of small panes over the large one, so that it is a window and not a board */
+  for(let i=0;i<6;i++)rect(x-77+i*25.9,104,24.5,11,C.pane);
+  rect(x-77,117.5,154,70,C.pane);
+  text('Tea',x,143,28,DARK,{'text-anchor':'middle'});
+  text(S.timer[1]+'<tspan font-size="28" font-weight="600"> left</tspan>',x,179,42,DARK,{'text-anchor':'middle','font-weight':700});
+  out+='</g>';
+}
+
+/* ---------- houses: as long as the event, one window for every quarter of an hour ---------- */
+const spoken=(S.words||[]).join(' ').toLowerCase(), named=t=>spoken.includes(t.toLowerCase());
+/* the day line shows today. when today is over, tomorrow's first house waits at the right edge, small, because it is still far away.
+   the night line shows only what is ahead, each house in its true place */
+const EDGE=930;
+const houses=(S.late?[]:EVENTS).concat(S.late||EVENTS.every(e=>e.to<=S.now)?TOMORROW:[]).map(e=>{
+  const n=Math.max(1,Math.round((e.to-e.from)*4)), far=e.from>=24, q=far?15:13.75, w=n*q+2, x=Math.min(X(e.from),EDGE-w);
+  return {...e,n,q,w,x,far,past:e.to<=S.now,g0:LATE?x:x-11,g1:LATE?x+w+11:x+w};
+}).filter(e=>!(S.timer&&e.past&&e.g0<BOX+92));
+houses.forEach(e=>{
+  const {n,q,w,x}=e, y=Y(x+w/2)-1, H=20, R=n==1?22:17, G=11, [roof,wall,pale]=e.past?C.over:[C.roof,C.wall,C.wallLit], behind=e.past&&x+w>NOW-95, lit=behind?wall:pale;   /* no second chimney or gable behind the engine */
+  /* long front, in shade, with its windows; gable end in the light */
+  rect(x,y-H,w,H,wall);
+  path(LATE?`M${x+w},${y} V${y-H} L${x+w+G/2},${y-H-R} L${x+w+G},${y-H} V${y}Z`:`M${x-G},${y} V${y-H} L${x-G/2},${y-H-R} L${x},${y-H} V${y}Z`,lit);
+  path(LATE?`M${x-2},${y-H+1} L${x+4},${y-H-R} H${x+w+G/2} L${x+w+1},${y-H+1}Z`:`M${x-1},${y-H+1} L${x-G/2},${y-H-R} H${x+w-4} L${x+w+2},${y-H+1}Z`,roof);
+  if(n>1&&!behind) rect(x+w*.62,y-H-R-5,6,8,roof);
+  for(let j=0;j<n;j++){const over=S.now>=e.from+(j+1)*.25;rect(x+1+q*j+(q-6.6)/2,y-15,6.6,9.5,over?C.winOff:C.win);}
+});
+
+/* ---------- meadow and line ---------- */
+const arc=o=>`M0,${Y(0)+o} Q480,${Y(480)*2-Y(0)+o} 960,${Y(960)+o}`;
+path(`${arc(0)} V480 H0Z`,C.meadow);
+if(!S.late)houses.forEach(e=>{const {x,w}=e,y=Y(x+w/2);
+  shade(y,()=>path(`M${x-(LATE?0:11)},${y} v-20 l5,-17 H${x+w+(LATE?6:-4)} l5,17 v20Z`,C.shadowM));});
+if(!S.late)shade(Y(NOW-60),()=>path(`M${NOW-254},${Y(NOW-60)} v-27 H${NOW-96} v8 h28 v-13 h22 v8 h34 v-10 h8 v10 h8 v26Z`,C.shadowM));
+line(arc(1),C.track,5);
+
+/* ---------- the train: its front is the present moment ---------- */
+const at=(x,fn)=>{out+=`<g transform="translate(${x},${Y(x)-1.5}) rotate(${TILT(x).toFixed(2)})">`;fn();out+='</g>';};
+if(S.dark) at(NOW,()=>{
+  out+=`<linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="190" y2="0"><stop offset="0" stop-color="${C.beam}" stop-opacity="${S.late?.24:.46}"/><stop offset="1" stop-color="${C.beam}" stop-opacity="0"/></linearGradient>`;
+  path('M-3,-15 L190,-48 V6 L-3,-11Z','url(#beam)');});
+const wheel=(x,r)=>circ(x,-r,r,C.loco);
+for(let k=0;k<3;k++) at(NOW-125-k*62,()=>{
+  rect(-29,-23,58,17,C.coach);path('M-30,-22 Q-29,-27 -22,-27 H22 Q29,-27 30,-22Z',C.coachRoof);
+  for(let j=0;j<5;j++)rect(-24.5+j*10.4,-19.5,7,6.5,C.win);
+  [-21,-13,13,21].forEach(q=>wheel(q,3.3));rect(28,-8.5,6,2.4,C.loco);});
+at(NOW-80,()=>{path('M-12,-6 V-19 H12 V-6Z',C.loco);if(S.dark)line('M-11,-19 H11',C.locoLit,1.4);[-8,0,8].forEach(q=>wheel(q,3.5));rect(10,-8.5,8,2.4,C.loco);});
+at(NOW-33,()=>{
+  path('M-33,-6 V-30 H-14 V-24 H22 Q28,-24 28,-17 V-10 H31 V-6Z',C.loco);
+  path('M-36,-32.5 H-11 V-29.5 H-36Z',C.loco);rect(-28.5,-25.5,9,8,C.win);
+  path('M16,-23 L14,-34 H24 L22,-23Z',C.loco);path('M-2,-23 a4.5,5 0 0 1 9,0Z',C.loco);
+  line('M-11,-22.4 H20',C.locoLit,1.6);if(S.dark){line('M-35,-32 H-12 M15,-34 H23 M-31.5,-29 V-8',C.locoLit,1.6);circ(28.5,-13,2.6,C.lamp);}
+  [-22,-9,4].forEach(q=>{wheel(q,6.6);circ(q,-6.6,2.6,C.locoLit);});wheel(17,3.7);wheel(25,3.7);
+  line('M-22,-6.6 H4',S.late?C.locoLit:IVORY,1.4);rect(30,-11,3.4,5,C.coach);});
+const STACK={x:NOW-14,y:Y(NOW-14)-38};
+
+/* ---------- steam: Muse's breath ---------- */
+if(S.words){
+  /* from the chimney up into the cloud, each puff larger than the one before */
+  const P=(STACK.x<200?[[3,-6,6.5],[9,-18,9],[17,-33,12.5],[30,-51,17],[50,-74,25]]:[[0,-5,6.5],[1,-15,9],[-2,-29,14],[2,-48,24]]).map(p=>[STACK.x+p[0],STACK.y+p[1],p[2]]);
+  P.push([226,158,36],[238,122,44],[284,82,54],[352,82,42],[404,50,50],[474,58,40],[532,30,58],[612,44,46],[676,24,52],[752,34,48],[824,10,60],[904,22,58],
+  /* the under side: large bellies hang between the houses, small ones and flat pieces over them */
+         [272,184,38],[313,200,20],[346,205,14],[398,178,62],[455,203,24],[486,207,15],[512,203,21],[552,196,34],[628,176,68],[694,203,25],[728,209,14],[760,206,24],[806,192,40],[852,206,19],[880,205,23],[938,186,54]);
+  P.forEach(p=>circ(p[0]+p[2]*.12,p[1]+p[2]*.24,p[2],STEAM2));P.forEach(p=>circ(...p,STEAM));path('M240,120 L300,60 L390,44 L470,42 L540,30 L566,-6 H960 V212 L352,208 L262,190Z',STEAM);
+  S.words.forEach((s,i)=>text(s,262,97+i*52,43,SPEECH,{'font-weight':700}));
+}else{
+  const low=STACK.x>200&&STACK.x<586;      /* under the date it keeps close to the roofs */
+  const P=(low?[[2,-1,3.4],[8,-3,4.2],[16,-4,4.6],[25,-3,3.8],[32,-2,2.4]]:[[1,-5,4.5],[4,-12,6],[9,-20,7.5],[17,-27,8.5],[27,-30,6.5],[35,-32,4]]).map(p=>[STACK.x+WIND*p[0],STACK.y+p[1],p[2]]);
+  P.forEach(p=>circ(p[0]+SIDE*1.4,p[1]+2.4,p[2],S.late?'#1B2F37':S.dark?'#4F7280':'#A9C6BF'));P.forEach(p=>circ(...p,S.late?'#324A53':S.dark?'#8FAEB8':STEAM));
+}
+
+/* ---------- near bank ---------- */
+path('M0,390 C90,381 210,381 320,388 C400,393 436,406 490,406 C560,406 640,390 760,386 C840,383 900,383 960,386 V480 H0Z',C.bank);
+
+/* ---------- labels: every one belongs to its house ---------- */
+/* what is over has lost its words. the next one is large. while Muse speaks, the ones she names stay strong and the others step back */
+const pen=document.createElement('canvas').getContext('2d'), wide=(t,size,w)=>{pen.font=`${w} ${size}px "National Park"`;return pen.measureText(t).width;};
+const short=(t,size,w,max)=>{if(wide(t,size,w)<=max)return t;while(wide(t+'…',size,w)>max)t=t.slice(0,-1).trimEnd();return t+'…';};
+/* each label wants to stand under its house. where two would meet, the pair moves apart by the smallest total shift; the large one weighs more */
+const place=L=>{
+  let off=0;const B=[];
+  L.forEach(l=>{l.off=off;off+=l.room+GAP;B.push({s:(l.want-l.off)*l.pull,p:l.pull,n:1});
+    while(B.length>1&&B[B.length-2].s/B[B.length-2].p>B[B.length-1].s/B[B.length-1].p){const b=B.pop(),a=B[B.length-1];a.s+=b.s;a.p+=b.p;a.n+=b.n;}});
+  const last=L[L.length-1],lo=L[0].e.far&&!S.late?NOW+14:24,hi=944-last.room-last.off;let i=0;
+  B.forEach(b=>{for(let k=0;k<b.n;k++,i++)L[i].x=Math.max(lo,Math.min(hi,b.s/b.p))+L[i].off;});
+  return L;
+};
+const GAP=17;
+let L=houses.filter(e=>e.to>S.now).slice(0,4).map((e,i)=>{
+  const said=S.words&&named(e.t), big=!i&&!S.words, b=big?(S.dark?27:30):26, wa=said?800:big?(S.dark?600:700):600, wb=said?800:600;
+  const a=(big?(S.dark?[34,30,28]:[40,34,30]):[28]).find((z,k,all)=>wide(e.t,z,wa)<=310||k==all.length-1), t=short(e.t,a,wa,big?310:270), when=e.from<=S.now?'until '+e.end:e.start, room=Math.max(wide(t,a,wa),wide(when,b,wb));
+  return {e,t,when,a,b,wa,wb,room,c:S.words&&!said?C.quiet:C.ink,pull:i?1:6,want:i?e.g0:(e.g0+e.g1-room)/2};
+});
+while(L.length>1&&place(L).some(l=>Math.abs(l.x-l.want)>90))L.pop();       /* too many at once: the farthest keep their lit windows and lose their words */
+if(L.length)place(L);
+const BASE1=S.dark?342:346;
+L.forEach(l=>{
+  const top=BASE1-l.a*.72, from=l.e.g0+4, to=l.e.g1-4, x0=l.x+1, x1=l.x+l.room-1, mid=(from+to)/2;
+  /* moved away from under its house: a thin line leads from the one to the other */
+  if(mid<x0||mid>x1){const u=Math.min(to,Math.max(from,mid<x0?x0:x1)),v=Math.min(x1,Math.max(x0,u));line(`M${u},${Y(u)+4} V${(Y(u)+top)/2} L${v},${top-4}`,l.c,2);}
+  text(l.t,l.x.toFixed(1),BASE1,l.a,l.c,{'font-weight':l.wa});text(l.when,l.x.toFixed(1),BASE1+30,l.b,l.c,{'font-weight':l.wb});
+});
+
+/* ---------- weather in words ---------- */
+if(S.words) text(S.clock,30,84,66,C.ink,{'font-weight':800});
+else{
+  text(S.temp,762,92,62,C.ink,{'font-weight':700});
+  text(S.sky,762,125,28,C.ink);
+  text(S.dark?'Low 29':'High 41, low 29',762,155,25,C.ink);
+}
+
+/* ---------- medicine signals: tap one when it is taken, tap again to take that back ---------- */
+/* due: a bright raised button with an open ring. not due yet: only a thin ring. taken: pressed in, green, with a tick */
+const MEDS=[{t:'Morning meds',due:'8:00 am',left:true},{t:'Evening meds',due:'8:00 pm'}].map((m,i)=>({...m,st:S.meds[i],big:S.meds[i]=='due'}));
+const signals=()=>{
+  out='';
+  const both=MEDS.every(m=>m.st=='due');
+  MEDS.forEach((m,i)=>{
+    const later=m.st=='later', due=m.st=='due', said=later&&named(m.t), big=m.big;
+    const r=big?42:later?(said?24:21):27, dx=big?60:later?50:52, x=m.left?dx:960-dx, y=big?428:later?432:430;
+    const tx=m.left?x+(big?62:later?36:42):x-(big?62:later?36:42), end=m.left?'start':'end';
+    if(!later) out+=`<g data-med="${i}" role="button" tabindex="0" aria-pressed="${!due}" aria-label="${m.t}">`;
+    rect(x-3.5,y,7,480-y,C.mast);
+    if(due){circ(x,y,r,C.sign);circ(x,y+2,r*.88,AMBER2);circ(x,y-3,r*.85,AMBER);circ(x,y-3,r*.55,'none',{stroke:DARK,'stroke-width':r*.13});}
+    else if(later){const w=said?6:3.5;circ(x,y,r,C.bank);circ(x,y,r-w/2,'none',{stroke:C.onBank,'stroke-width':w});}
+    else{circ(x,y,r,C.sign);circ(x,y,r*.88,C.green);line(`M${x-r*.4},${y+r*.02} l${r*.28},${r*.3} l${r*.5},${-r*.58}`,C.signDim,r*.19);}
+    const a=big?44:later?(said?30:26):30, b=big?(both?24:28):later?(said?28:26):27, w=said?800:600;
+    text(m.t,tx,big?432:434,a,C.onBank,{'text-anchor':end,'font-weight':big?700:w});
+    text(due?`Due ${m.due}, tap when taken`:later?m.due:'Taken '+m.st,tx,big?465:463,b,C.onBank,{'text-anchor':end,'font-weight':w});
+    if(!later){const reach=big?(both?460:520):350;rect(m.left?2:958-reach,382,reach,96,'transparent',{class:'hit'});out+='</g>';}
+  });
+  return out;
+};
+const scene=out;
+document.getElementById('w').innerHTML=scene+'<g id="meds">'+signals()+'</g>';
+const board=document.getElementById('meds');
+const tap=ev=>{
+  const g=ev.target.closest('[data-med]');if(!g||(ev.type=='keydown'&&ev.key!='Enter'&&ev.key!=' '))return;
+  const m=MEDS[g.dataset.med];m.st=m.st=='due'?S.clock+' '+S.half:'due';m.big=true;
+  board.innerHTML=signals();
+};
+board.addEventListener('click',tap);board.addEventListener('keydown',tap);
+});
+</script>
+</body>
+</html>

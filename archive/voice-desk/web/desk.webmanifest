@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "name": "Voice Desk",
+  "short_name": "Voice Desk",
+  "description": "A touch and voice terminal for Muse and the Mac’s local model.",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0c192f",
+  "theme_color": "#0c192f",
+  "icons": [
+    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}

@@ -1,0 +1,20 @@
+Muse on Echo
+Copyright 2026 TokenNoJutsu
+https://github.com/TokenNoJutsu/muse-on-echo
+
+Licensed under the Apache License, Version 2.0, see LICENSE. These parts come from others:
+
+- The app in muse-echo/ and its first version in concepts/first-home-screen/ are based on
+  muse-for-echoshow and on the Muse Gadget SDK, Copyright Meta Platforms, Inc. Both are under the
+  Apache License 2.0. muse-echo/NOTICE lists what was taken over, what was changed, and the
+  licenses of the code inside the wake word library.
+
+- The fonts are under the SIL Open Font License 1.1, not the Apache License. The license lies next
+  to each font: muse-echo/assets/fonts and the folders board, dial, first-home-screen, ios
+  (built into index.html), next/fonts and window in concepts.
+
+The unlock tools and LineageOS are not part of this project. They are downloaded from their authors
+and keep their own licenses.
+
+Not affiliated with, endorsed by or supported by Meta or Amazon.
+"Muse", "Meta", "Amazon", "Echo" and "Alexa" are trademarks of their owners.

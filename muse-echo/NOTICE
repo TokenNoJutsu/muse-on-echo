@@ -1,0 +1,35 @@
+muse-echo
+Copyright 2026 TokenNoJutsu for the changes and the new parts
+An unofficial Muse gadget app for a re-flashed Amazon Echo Show 5 (2nd generation).
+Not affiliated with, endorsed by or supported by Meta or Amazon.
+
+This project contains or is derived from:
+
+- muse-for-echoshow, Apache License 2.0
+  https://github.com/maharjannickesh/muse-for-echoshow
+  The base of this app. The packages com.musenative.{crypto,noise,voice,pairing,store}, most of
+  their tests, the wakeword folder and the prebuilt native/lib/*/libmuse_wakeword.so come from it.
+  Changed here: AndroidManifest.xml, AudioIo, CallEngine, MetaWake, MuseEngine, PairingFlow and
+  WifiHeal in app, NoiseSession and WebSocketClient in noise, VoiceCall and VoiceClient in voice,
+  and VoiceLoopbackTest. Largely rewritten: build.sh, GadgetLink, MainActivity and Weather.
+
+- Muse Gadget SDK, Copyright Meta Platforms, Inc., Apache License 2.0
+  https://github.com/meta/muse-gadget-sdk
+  The packages com.musenative.{crypto,noise,voice,pairing,store} are Java ports of the
+  SDK's Python reference code; test/vectors are generated from it; native/lib/*/libmuse_wakeword.so
+  is the SDK's "Hey Muse" wake-word detector built for 32-bit Android (see wakeword/).
+
+- Inter (assets/fonts/Inter.ttf, cut down to Latin letters and weights 400 to 700), Copyright 2020
+  The Inter Project Authors, SIL Open Font License 1.1, see assets/fonts/OFL.txt
+  https://github.com/rsms/inter
+
+- JSON-java (test/lib/org.json.jar, used only by the desktop tests), public domain
+  https://github.com/stleary/JSON-java
+
+The app shows weather data by Open-Meteo.com (CC BY 4.0).
+
+native/lib/*/libmuse_wakeword.so also contains compiled code from ExecuTorch (BSD, see
+licenses/EXECUTORCH.txt), esp-nn (Apache 2.0) and esp-micro-speech-features (Apache 2.0). Their
+source is not stored here; the wake-word build downloads it from the Espressif component registry.
+
+"Muse", "Meta", "Echo" and "Alexa" are trademarks of their owners.

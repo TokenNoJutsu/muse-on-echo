@@ -1,0 +1,105 @@
+#!/bin/sh
+# Interactive Linux launcher. Nothing is installed, started at login or run as root.
+set -eu
+umask 077
+export LC_ALL=C
+fail() { printf 'Voice Desk: %s\n' "$*" >&2; exit 2; }
+usage() {
+    cat <<'HELP'
+Usage: ./voice-desk [--desktop | --kiosk] [--url https://hostname:port]
+                    [--browser chromium|firefox|firefox-esr] [--check | --desktop-entry]
+Without a URL, the client opens its offline clock and hardware check.
+--check prints readiness without starting a browser or touching the network.
+--desktop-entry writes a desktop shortcut to standard output. It installs nothing.
+HELP
+}
+mode=desktop
+action=launch
+browser=
+address=
+root=$(CDPATH= cd -P "$(dirname "$0")" && pwd -P)
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --help|-h) usage; exit 0 ;;
+        --kiosk) mode=kiosk ;;
+        --desktop) mode=desktop ;;
+        --browser)
+            [ "$#" -ge 2 ] || fail "Provide a browser name."
+            shift
+            case "$1" in
+                chromium|chromium-browser|google-chrome|google-chrome-stable|firefox|firefox-esr) browser=$1 ;;
+                *) fail "Choose Chromium or Firefox." ;;
+            esac ;;
+        --url)
+            [ "$#" -ge 2 ] || fail "Provide the HTTPS origin printed by the Mac."
+            shift
+            address=$1
+            case "$address" in
+                *[!a-zA-Z0-9:/.-]*|'') fail "Use a plain HTTPS host and optional port." ;;
+            esac
+            printf '%s\n' "$address" | grep -Eq '^https://[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*(:[1-9][0-9]{0,4})?/?$' ||
+                fail "Use the HTTPS origin only, with no password, query or path."
+            port=$(printf '%s' "$address" | sed -nE 's,^https://[^:]+:([0-9]+)/?$,\1,p')
+            if [ -n "$port" ] && [ "$port" -gt 65535 ]; then fail "Invalid port."; fi ;;
+        --check) action=check ;;
+        --desktop-entry) action=entry ;;
+        *) fail "Unknown option. Run ./voice-desk --help." ;;
+    esac
+    shift
+done
+for item in index.html desk.css desk.js horizon.svg mark.svg icon-512.png; do
+    [ -r "$root/web/$item" ] || fail "Missing web/$item. Extract the entire archive."
+done
+
+if [ "$action" = entry ]; then
+    # Desktop Entry Exec fields have their own quoting rules. Keep this path simple.
+    case "$root" in *[!a-zA-Z0-9._/\ -]*) fail "For a shortcut, use a folder with letters, digits, spaces, periods, dashes and underscores." ;; esac
+    printf '[Desktop Entry]\nType=Application\nName=Voice Desk\nComment=Local screen and Muse terminal\n'
+    printf 'Exec=/bin/sh "%s/voice-desk" --%s' "$root" "$mode"
+    if [ -n "$address" ]; then printf ' --url "%s"' "$address"; fi
+    if [ -n "$browser" ]; then printf ' --browser %s' "$browser"; fi
+    printf '\nIcon=%s/web/icon-512.png\nTerminal=false\nCategories=Utility;\n' "$root"
+    exit 0
+fi
+
+if [ -z "$browser" ]; then
+    for name in chromium chromium-browser google-chrome-stable google-chrome firefox-esr firefox; do
+        if command -v "$name" >/dev/null 2>&1; then browser=$name; break; fi
+    done
+fi
+[ -n "$browser" ] && command -v "$browser" >/dev/null 2>&1 || fail "No compatible browser was found. Open web/index.html manually in a modern browser."
+case "$browser" in firefox*) family=firefox ;; *) family=chromium ;; esac
+if [ -z "$address" ]; then
+    # Encode delimiters so a local folder name cannot become part of a fragment or query.
+    path_uri=$(printf '%s' "$root" | sed 's/%/%25/g;s/ /%20/g;s/#/%23/g;s/?/%3F/g')
+    url="file://$path_uri/web/index.html"
+    target="offline clock and screen check"
+else
+    url=$address
+    target="HTTPS display"
+fi
+graphics=none
+if [ -n "$(printenv DISPLAY 2>/dev/null || true)" ]; then graphics=X11; fi
+if [ -n "$(printenv WAYLAND_DISPLAY 2>/dev/null || true)" ]; then graphics=Wayland; fi
+if [ "$action" = check ]; then
+    printf 'System: %s\nBrowser: %s\nSession: %s\nMode: %s\nTarget: %s\n' "$(uname -sm)" "$browser" "$graphics" "$mode" "$target"
+    if [ "$graphics" = none ]; then fail "Launch from a graphical X11 or Wayland session."; fi
+    exit 0
+fi
+[ "$graphics" != none ] || fail "Open this from an X11 or Wayland session."
+[ "$(id -u)" -ne 0 ] || fail "Run in your ordinary desktop account."
+base=$(printenv XDG_DATA_HOME 2>/dev/null || true)
+if [ -z "$base" ]; then base="$HOME/.local/share"; fi
+case "$base" in /*) ;; *) fail "XDG_DATA_HOME must be an absolute path." ;; esac
+profile="$base/voice-desk/$family"
+mkdir -p "$profile"
+if [ "$family" = firefox ]; then
+    set -- -no-remote -profile "$profile"
+    if [ "$mode" = kiosk ]; then set -- "$@" -kiosk; fi
+    exec "$browser" "$@" "$url"
+fi
+set -- "--user-data-dir=$profile" --no-first-run --no-default-browser-check --disable-sync
+if [ "$mode" = kiosk ]; then
+    exec "$browser" "$@" --kiosk "$url"
+fi
+exec "$browser" "$@" --window-size=960,480 "--app=$url"

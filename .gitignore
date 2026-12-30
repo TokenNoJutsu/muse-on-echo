@@ -1,0 +1,21 @@
+.build/
+__pycache__/
+*.pyc
+.DS_Store
+.env
+*.key
+*.pem
+# Public root certificates, needed by a test
+!/muse-echo/test/vectors/distrusted_roots.pem
+*.crt
+*.wav
+*.aiff
+*.mp3
+
+/archive/voice-desk/dist/
+/archive/voice-desk/echo-app/build/
+*.keystore
+*.jks
+sdk_token*
+
+/muse-echo/build/

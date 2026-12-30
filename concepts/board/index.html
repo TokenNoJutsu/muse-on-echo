@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spaces board</title>
+<style>
+@font-face{font-family:Anybody;src:url(Anybody.ttf);font-weight:100 900;font-stretch:50% 150%}
+html,body{margin:0;width:960px;height:480px;overflow:hidden;background:#35162F}
+svg{display:block}
+text{font-family:Anybody;white-space:pre;pointer-events:none}
+.sign{cursor:pointer;transform-box:fill-box;transform-origin:center}
+</style>
+</head>
+<body>
+<script>
+// Paints. Two sets of the same hues: day from sunrise to sunset, night from sunset to sunrise.
+// Saffron means one thing only: still to take. By day it is the ground, at night it moves into the letters and the frame,
+// so the block still wins but no longer lights the room.
+const DAY={wall:'#35162F',light:'#FFF3E4',cal:'#0A5963',groc:'#5E3D59',trip:'#4F304B',timer:'#74406A',
+  rest:'#943A58',muse:'#F78FA9',speech:'#35162F',due:'#F5A81C',dueInk:'#35162F',done:'#2C5630'};
+const NIGHT={wall:'#1A0916',light:'#C9B1A3',cal:'#052A31',groc:'#2D1A28',trip:'#241420',timer:'#39192F',
+  rest:'#571D31',muse:'#7A2A46',speech:'#F3DECA',due:'#422300',dueInk:'#F5A81C',done:'#112A14'};
+const q=new URLSearchParams(location.search);
+const state=q.get('state')||'home';
+const evening=state==='evening'||state==='clear';
+const P=evening||q.get('paint')==='night'?NIGHT:DAY;
+const mic=q.get('mic')!=='off';
+
+const meds={
+  morning:{name:['Morning','meds'],due:'8:00 am',at:evening?'8:12 am':state==='voice'?'8:11 am':'8:10 am',taken:evening||state==='taken'},
+  evening:{name:['Evening','meds'],due:'8:00 pm',at:'8:40 pm',taken:state==='clear'}};
+
+const NS='http://www.w3.org/2000/svg';
+const svg=document.createElementNS(NS,'svg');svg.setAttribute('width',960);svg.setAttribute('height',480);document.body.append(svg);
+let into=svg;
+const add=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);into.append(e);return e};
+const block=(x0,y0,x1,y1,fill)=>add('rect',{x:x0,y:y0,width:x1-x0,height:y1-y0,fill,'shape-rendering':'crispEdges'});
+
+// Every colon between figures gets a little air on both sides, so it stays a colon from 3 m.
+const AIR=.034,colons=s=>s.split(':').length-1;
+// Lettering with one constant letter width, ragged right.
+function plain(s,x,y,size,weight,fill,wdth){
+  const t=add('text',{x,y,'font-size':size,fill});
+  const [a,b]=s.split('°');t.textContent=a;
+  if(b!==undefined){const d=document.createElementNS(NS,'tspan'),r=document.createElementNS(NS,'tspan');   // the font's degree sign is too small to see from 3 m
+    d.textContent='°';d.setAttribute('font-size',size*1.7);d.setAttribute('dy',size*.5);r.textContent=b;r.setAttribute('dy',-size*.5);t.append(d,r)}
+  if(colons(s))t.setAttribute('dx',[...s].map((c,i)=>c===':'||s[i-1]===':'?size*AIR:0).join(' '));
+  t.set=w=>t.style.fontVariationSettings=`"wght" ${weight},"wdth" ${w}`;t.set(wdth);
+  return t}
+
+// The sign painter: letters are drawn wider or narrower until the words fill the width.
+// He never goes narrower than 60 or wider than 150. Too long: smaller letters, down to 60 percent, then an ellipsis.
+// Too short: the line stays short.
+function sign(s,x,y,size,weight,fill,fit){
+  let z=size,t=plain(s,x,y,z,weight,fill,60);
+  const len=()=>t.getComputedTextLength()+2*AIR*z*colons(s),again=()=>{t.remove();t=plain(s,x,y,z,weight,fill,60)};
+  while(len()>fit&&z>size*.6){z-=1;again()}
+  while(len()>fit){s=s.replace(/.…?$/,'').trimEnd()+'…';again()}
+  let lo=60,hi=150;for(let i=0;i<12;i++){const m=(lo+hi)/2;t.set(m);len()>fit?hi=m:lo=m}
+  t.set(lo);return t}
+
+const tick=(x0,y0,x1,y1,sw)=>{const c=x0+(x1-x0)*.36;add('path',{d:`M${x0} ${y1-(c-x0)} L${c} ${y1} L${x1} ${y0}`,fill:'none',stroke:P.light,'stroke-width':sw})};
+const frame=(x0,y0,x1,y1,g,sw)=>add('rect',{x:x0+g+sw/2,y:y0+g+sw/2,width:x1-x0-2*g-sw,height:y1-y0-2*g-sw,fill:'none',stroke:P.dueInk,'stroke-width':sw});
+
+// A medicine is a sign with two sides, and the whole sign is the button.
+// Due: saffron, framed. Taken: turned over to the green side, no frame, one tick in the light lettering colour.
+const looks={
+  large(m,x0,y0,x1,y1){const x=x0+42,w=x1-x0-84;
+    if(m.taken){block(x0,y0,x1,y1,P.done);tick(x0+108,y0+62,x1-108,y0+186,42);
+      sign(m.name.join(' '),x,y0+276,54,760,P.light,w);sign('Taken '+m.at,x,y0+322,36,580,P.light,w)}
+    else{block(x0,y0,x1,y1,P.due);frame(x0,y0,x1,y1,14,10);
+      sign(m.name[0],x,y0+116,96,760,P.dueInk,w);sign(m.name[1],x,y0+210,96,760,P.dueInk,w);
+      sign('Due at '+m.due,x,y0+270,38,640,P.dueInk,w);plain('Tap when taken',x,y0+313,28,580,P.dueInk,100)}},
+  wide(m,x0,y0,x1,y1){
+    if(m.taken){block(x0,y0,x1,y1,P.done);tick(x0+35,y0+28,x0+121,y1-30,24);
+      sign(m.name.join(' '),x0+154,y0+53,48,760,P.light,x1-x0-180);plain('Taken '+m.at,x0+154,y0+91,32,580,P.light,100)}
+    else{block(x0,y0,x1,y1,P.due);frame(x0,y0,x1,y1,10,8);
+      sign(m.name.join(' '),x0+36,y0+71,48,760,P.dueInk,232);sign('Due at '+m.due,x0+284,y0+71,28,620,P.dueInk,x1-x0-320)}},
+  strip(m,x0,y0,x1,y1,b){
+    if(m.taken){block(x0,y0,x1,y1,P.done);tick(x0+28,y0+30,x0+98,y0+84,20);sign(m.name.join(' '),x0+124,y0+72,46,760,P.light,x1-x0-150)}
+    else{block(x0,y0,x1,y1,P.due);frame(x0,y0,x1,b,10,8);sign(m.name.join(' '),x0+38,y0+52,40,760,P.dueInk,x1-x0-76);plain('Not taken yet',x0+38,y0+81,27,620,P.dueInk,100)}}};
+function medicine(m,look,...box){
+  const g=add('g',{class:'sign'}),paint=()=>{g.replaceChildren();into=g;looks[look](m,...box);into=svg};
+  paint();
+  g.onclick=async()=>{                                    // the sign turns over: shut to its middle line, open with the other side
+    const turn=(a,b,ms)=>matchMedia('(prefers-reduced-motion: reduce)').matches?0:g.animate([{transform:`scaleY(${a})`},{transform:`scaleY(${b})`}],{duration:ms,easing:b?'ease-out':'ease-in'}).finished;
+    await turn(1,0,110);m.taken=!m.taken;paint();await turn(0,1,170)}}
+
+// Clock, medicine and Muse hang in the same place morning and evening. Only the lower blocks change.
+function dayblock(time,weather){
+  block(0,0,560,268,P.wall);
+  sign(time,16,157,196,P===NIGHT?560:760,P.light,520);   // thinner strokes at night: less light, same reach
+  sign('Tuesday, January 12',26,200,34,560,P.light,508);
+  sign(weather,26,246,40,640,P.light,508)}               // last, because it may be short
+// At rest Muse's block is small and dusky: it says the microphone is on. Cut off, it loses its paint.
+function hey(){
+  block(470,268,560,364,mic?P.rest:P.wall);
+  (mic?['Hey','Muse']:['Mic','off']).forEach((s,i)=>sign(s,482,310+i*32,30,700,P.light,66))}
+
+const S={
+home(){
+  dayblock('8:10','38° partly cloudy');
+  medicine(meds.morning,'large',560,0,960,364);
+  block(0,268,470,480,P.cal);
+  sign('9:30 Standup',25,330,58,760,P.light,420);
+  [['10:30','Dentist'],['2:00','Quarterly planning'],['6:30','Dinner with Sam']].forEach((e,i)=>{
+    plain(e[0],26,376+i*40,32,660,P.light,88);plain(e[1],116,376+i*40,32,560,P.light,88)});
+  hey();
+  block(470,364,704,480,P.groc);
+  plain('Groceries',488,402,30,700,P.light,90);plain('Milk, eggs,',488,434,24,560,P.light,82);plain('coffee filters, limes',488,462,24,560,P.light,82);
+  block(704,364,960,480,P.trip);
+  sign('Portland in 12 days',722,402,30,700,P.light,216);plain('Hotel booked,',722,434,24,560,P.light,82);plain('flights still open',722,462,24,560,P.light,82);
+},
+voice(){
+  block(0,0,360,176,P.wall);sign('8:11',14,88,104,760,P.light,334);
+  block(360,0,560,176,P.cal);plain('9:30',382,48,42,760,P.light,95);sign('Standup',382,88,42,760,P.light,156);
+  medicine(meds.morning,'strip',560,0,960,176,106);
+  // Muse's paint has risen. Its top edge is the last 24 loudness readings, newest on the right.
+  const loud=[.1,.42,.78,.56,.2,.06,.5,.94,1,.66,.28,.08,.36,.7,.3,.12,.58,.9,.62,.22,.08,.48,.86,.98];
+  loud.forEach((v,i)=>block(i*40,176-v*66,i*40+40,480,P.muse).style.pointerEvents='none');
+  ['You have the dentist at 10:30,','then quarterly planning at 2.','Your evening meds are due at 8.']
+    .forEach((l,i)=>plain(l,24,256+i*88,72,740,P.speech,73));
+},
+evening(){
+  dayblock('8:40','31° clear');
+  medicine(meds.evening,'large',560,0,960,364);
+  medicine(meds.morning,'wide',0,268,470,378);
+  hey();
+  block(0,378,470,480,P.timer);
+  sign('Tea 3:12 left',24,452,80,760,P.light,422);
+  block(470,364,960,480,P.cal);
+  sign('Pick up the car',494,418,54,760,P.light,440);
+  sign('Tomorrow at 8:15 am',494,458,34,560,P.light,440);
+}};
+S.taken=S.home;S.clear=S.evening;
+document.body.style.background=P.wall;
+document.fonts.load('700 40px Anybody').then(S[state]||S.home);
+</script>
+</body>
+</html>

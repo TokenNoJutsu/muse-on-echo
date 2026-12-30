@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d1728">
+  <title>Voice Desk</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="desk.css">
+  <script src="desk.js" defer></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+  <symbol id="wave" viewBox="0 0 32 32"><path d="M3 14v5m6-12v18m7-22v26m7-19v12m6-9v6"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="12.5" rx="3"/><path d="M5 11.6a7 7 0 0 0 14 0M12 19v3M9 22h6"/></symbol>
+  <symbol id="sound" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+  <symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M12 20V4m-7 7 7-7 7 7"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="inbox" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7 8 6 8-6"/></symbol>
+  <symbol id="stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor"/></symbol>
+  <symbol id="refresh" viewBox="0 0 24 24"><path d="M20 10A8 8 0 1 0 19 16M20 4v6h-6"/></symbol>
+  <symbol id="keyboard" viewBox="0 0 24 24"><rect x="1.5" y="5" width="21" height="14" rx="2.5"/><path d="M5 9h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M5 12h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1m3.4 0h.1M8.5 15.5h7"/></symbol>
+</svg>
+<main id="app">
+  <div class="scene" aria-hidden="true"></div>
+  <header>
+    <button id="source" aria-label="Choose assistant" disabled>
+      <svg class="brand"><use href="#wave"/></svg>
+      <span id="provider">Muse</span><svg class="down"><use href="#chevron"/></svg>
+    </button>
+    <span id="mode" aria-live="polite">Connecting…</span>
+    <div class="space"></div>
+    <button id="inboxBtn" class="tool" aria-label="Review a question from the paired screen" hidden><svg><use href="#inbox"/></svg></button>
+    <button id="soundBtn" class="tool" aria-label="Read answers aloud" aria-pressed="false" title="Read answers aloud" disabled><svg><use href="#mute"/></svg></button>
+    <button id="newBtn" class="tool" aria-label="New chat" title="New chat" disabled><svg><use href="#plus"/></svg></button>
+  </header>
+  <section id="home" aria-label="Home">
+    <div class="clock">
+      <div><time id="time"></time><span id="ampm"></span></div>
+      <div id="date"></div>
+      <div id="memo" role="status" hidden></div>
+    </div>
+    <button id="talk" class="talk" aria-label="Tap to talk" disabled>
+      <span class="orb"><svg><use href="#mic"/></svg></span>
+      <span id="talkLabel">Tap to talk</span>
+    </button>
+  </section>
+  <section id="chat" aria-label="Current chat" hidden>
+    <div id="history" role="log" aria-live="polite"></div>
+    <div id="activity" role="status" hidden></div>
+  </section>
+  <form id="compose" autocomplete="off">
+    <div class="composer">
+      <input aria-label="Question" type="text" id="prompt" maxlength="800" placeholder="Type a question for Muse" enterkeyhint="send" spellcheck="false" autocorrect="off" disabled>
+      <button class="tool" id="keysBtn" type="button" aria-label="On-screen keyboard" title="On-screen keyboard" disabled><svg><use href="#keyboard"/></svg></button>
+      <button class="tool" id="smallTalk" type="button" aria-label="Tap to talk" hidden><svg><use href="#mic"/></svg></button>
+      <button id="submit" type="submit" aria-label="Review question" disabled><svg><use href="#send"/></svg></button>
+    </div>
+  </form>
+  <div id="toast" role="status" hidden></div>
+  <div id="shade" hidden>
+    <section id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+      <div class="sheetTop">
+        <h1 id="sheetTitle"></h1>
+        <button id="dismiss" class="tool" aria-label="Close"><svg><use href="#close"/></svg></button>
+      </div>
+      <div id="sheetBody"></div>
+      <div id="sheetError" role="alert" hidden></div>
+      <div id="actions"></div>
+    </section>
+  </div>
+  <div id="keyDeck" hidden>
+    <section id="keys" role="dialog" aria-modal="true" aria-label="Touch keyboard">
+      <div class="keyTop">
+        <input id="keyValue" aria-label="Draft text" inputmode="none" autocomplete="off" autocorrect="off" spellcheck="false">
+        <button id="keysClose" class="tool" aria-label="Cancel typing"><svg><use href="#close"/></svg></button>
+      </div>
+      <div id="rows"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

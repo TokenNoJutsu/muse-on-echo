@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Next up</title>
+<style>
+@font-face{font-family:Asap;font-weight:800;src:url(fonts/AsapCondensed-ExtraBold.ttf)}
+@font-face{font-family:Asap;font-weight:600;src:url(fonts/AsapCondensed-SemiBold.ttf)}
+@font-face{font-family:Asap;font-weight:500;src:url(fonts/AsapCondensed-Medium.ttf)}
+@font-face{font-family:Asap;font-weight:300;src:url(fonts/AsapCondensed-Light.ttf)}
+
+/* The ground says what kind of moment it is. After dark the pair swaps places.
+   The grounds also climb in brightness, waiting, soon, calm, so they differ without colour vision. */
+[data-ground=waiting]      {--ground:#FF85B0;--ink:#3B0320}
+[data-ground=soon]         {--ground:#FFC21A;--ink:#2B1A00}
+[data-ground=calm]         {--ground:#B5F2D2;--ink:#03261A}
+[data-ground=waiting-dark] {--ground:#5E0B39;--ink:#FFAFCB;--settled:#8FE3BC}
+[data-ground=soon-dark]    {--ground:#432C00;--ink:#FFD873}
+[data-ground=calm-dark]    {--ground:#03261A;--ink:#86D9B2}
+[data-ground=muse]         {--ground:#1420B0;--ink:#FFE1EA;--waiting:#FF85B0}
+
+*{box-sizing:border-box}
+html,body{margin:0;width:960px;height:480px;overflow:hidden}
+body{background:var(--ground);color:var(--ink);font:500 31px/1 Asap;position:relative;-webkit-tap-highlight-color:transparent}
+body>*{position:absolute;margin:0;white-space:nowrap}
+svg{fill:currentColor}
+
+/* The sentence. The button is the whole upper part of the screen, the corner included. */
+.say{left:0;top:0;width:960px;height:350px;padding:0 0 0 36px;border:0;background:none;color:inherit;font:800 164px/1 Asap;letter-spacing:.01em;text-align:left}
+button.say{cursor:pointer}
+.say:focus-visible{outline:6px solid var(--ink);outline-offset:-8px}
+.say span{position:absolute;white-space:nowrap}
+.say .tick{height:.7em;margin-right:.13em}
+.light{font-weight:300}
+
+/* The corner: the clock, or the weather while the clock is the sentence. */
+.corner{right:38px;top:0;text-align:right;pointer-events:none}
+.corner b{position:absolute;right:0;top:8px;font-size:94px;font-weight:600}
+.corner i{position:absolute;right:0;font-style:normal;font-size:36px}
+.corner i:nth-of-type(1){top:100px}
+.corner i:nth-of-type(2){top:139px}
+
+.then{left:39px;top:349px;font-size:58px;font-weight:600}
+.sky{right:38px;top:349px}
+.sky b{font-size:58px;font-weight:600}
+.foot{left:39px;right:38px;bottom:20px;display:flex;justify-content:space-between;align-items:baseline}
+.taken{font-size:40px;font-weight:600;color:var(--settled,inherit)}
+.taken .tick{height:.74em;margin-right:.24em}
+
+/* Nothing is waiting: the time is the sentence. */
+.time{left:31px;top:-20px;font-weight:800;font-size:306px}
+.time em{font-style:normal;margin:0 .02em 0 .01em}
+.time~.then{font-weight:800;left:37px}
+
+/* Muse talks: one size, one thought to a line. */
+.muse{left:38px;top:174px;font-weight:800;font-size:76px;line-height:77px}
+.muse span{display:block}
+.quote{left:36px;top:21px;fill:var(--waiting)}
+.open{color:var(--waiting);font-size:40px;font-weight:600}
+</style>
+<body>
+<script>
+const TICK='<svg class="tick" viewBox="-1 1 102 91" aria-hidden="true"><path stroke="currentColor" stroke-width="5" stroke-linejoin="round" d="M18.5 37.5 35.6 54.6 81.1 4 98.9 20 36.4 89.4 1.5 54.5Z"/></svg>';
+const taken=t=>`<span class="taken">${TICK}${t}</span>`;
+/* Only the list called Meds gets a verb. Every other list shows its item word for word. */
+const small=item=>item.replace(/^(Morning|Noon|Evening|Night)\b/,w=>w.toLowerCase());
+const ask=(list,item)=>list==='Meds'?'Take your '+small(item):item;
+const S={
+ home:{ground:'waiting',corner:['8:10','Due 8:00 am','Tap when taken'],
+  say:ask('Meds','Morning meds'),then:'Standup at 9:30',sky:['38°','partly cloudy'],
+  foot:['Then Dentist at 10:30, Quarterly planning at 2:00, Dinner with Sam at 6:30'],tap:'home-taken'},
+ 'home-taken':{ground:'calm',corner:['8:10','Tap to undo'],
+  took:small('Morning meds'),then:'Standup at 9:30',sky:['38°','partly cloudy'],
+  foot:['Then Dentist at 10:30, Quarterly planning at 2:00, Dinner with Sam at 6:30'],tap:'home',after:'home-next'},
+ 'home-next':{ground:'calm',time:'8:11',corner:['38°','Partly cloudy','Tuesday, January 12'],then:'Standup at 9:30',
+  foot:[taken('Morning meds taken 8:10 am'),'Then Dentist at 10:30']},
+ clear:{ground:'calm',time:'3:45',corner:['40°','Partly cloudy','Tuesday, January 12'],then:'Dinner with Sam at 6:30',
+  foot:[taken('Morning meds taken 8:12 am'),'Evening meds at 8:00 pm']},
+ soon:{ground:'soon',corner:['1:20','In 40 minutes','Room 4'],
+  say:'Quarterly planning at\u00a02:00',then:'Dinner with Sam at 6:30',
+  foot:[taken('Morning meds taken 8:12 am'),'Evening meds at 8:00 pm']},
+ voice:{ground:'muse',corner:['8:11'],loud:[1,.12],
+  words:['You have the dentist at 10:30,','then quarterly planning at 2.','Your evening meds are due at 8.'],
+  foot:['<span class="open">Morning meds not taken yet</span>']},
+ evening:{ground:'waiting-dark',corner:['8:40','Due 8:00 pm','Tap when taken'],
+  say:ask('Meds','Evening meds'),then:'Tea, 3:12 left',sky:['31°','clear'],
+  foot:[taken('Morning meds taken 8:12 am'),'Tomorrow: Pick up the car 8:15 am'],tap:'evening-taken'},
+ 'evening-taken':{ground:'calm-dark',corner:['8:40','Tap to undo'],
+  took:small('Evening meds'),then:'Tea, 3:12 left',sky:['31°','clear'],
+  foot:[taken('Morning meds taken 8:12 am'),'Tomorrow: Pick up the car 8:15 am'],tap:'evening',after:'evening-next'},
+ 'evening-next':{ground:'soon-dark',corner:['8:41'],
+  say:'Tea, 3:04\u00a0left',then:'Tomorrow: Pick up the car 8:15 am',
+  foot:[taken('Evening meds taken 8:40 pm')]},
+ night:{ground:'calm-dark',time:'8:45',corner:['31°','clear','Tuesday, January 12'],then:'Tomorrow: Pick up the car 8:15 am',
+  foot:[taken('Evening meds taken 8:40 pm')]}
+};
+
+/* The size of a sentence follows its length: the first step on which it fits. Lines beside the corner stop short of it. */
+const LADDER=[{size:164,base:[145,316],beside:1},{size:140,base:[138,300],beside:1},{size:100,base:[120,250],beside:1},{size:88,base:[106,204,302],beside:2}];
+const pen=document.createElement('canvas').getContext('2d');
+const wide=(t,size,gap=.01)=>{pen.font=`800 ${size}px Asap`;return pen.measureText(t).width+t.length*size*gap};
+function fit(text){
+  for(const step of LADDER){
+    const lines=[''],room=i=>i<step.beside?640:886;
+    for(const w of text.split(' ')){
+      const n=lines.length-1,longer=(lines[n]+' '+w).trim();
+      if(wide(longer,step.size)<=room(n))lines[n]=longer;else lines.push(w);
+    }
+    if(lines[0]&&lines.length<=step.base.length&&lines.every((l,i)=>wide(l,step.size)<=room(i)))return{...step,lines};
+  }
+  /* still too long: the title loses words, the time never does */
+  const[,title,time]=text.match(/^(.*?)( at\u00a0[\d:]+)?$/);
+  return fit(title.replace(/…?$/,'').replace(/\s*\S+$/,'')+'…'+(time||''));
+}
+/* Under the big time the next thing is as large as its length allows, always on the same baseline. */
+const second=t=>{const size=[92,72,58].find(s=>wide(t,s,0)<=886)||58;return ` style="font-size:${size}px;top:${362-Math.round(size*.86)}px"`};
+const line=(html,base,size,light)=>`<span${light?' class="light"':''} style="top:${base-Math.round(size*.86)}px;height:${size}px;line-height:${size}px">${html}</span>`;
+
+/* One quotation mark. Its body gets longer with the voice: the left one is now, the right one a moment ago. */
+const mark=(x,loud)=>`<path transform="translate(${x})" d="M65 1C27 12 0 38 0 70V${70+loud*40}c0 22 13 34 36 34h8c23 0 36-12 36-34V70c0-19-10-28-27-31 3-13 11-22 23-27C84 8 78-3 65 1Z"/>`;
+
+let timer;
+function show(name){
+  const v=S[name]||S.home,b=document.body;clearTimeout(timer);b.dataset.ground=v.ground;
+  const tag=v.tap?'button':'p',f=v.say&&fit(v.say),big=LADDER[0];
+  b.innerHTML=
+   (f?`<${tag} class="say" style="font-size:${f.size}px">${f.lines.map((l,i)=>line(l,f.base[i],f.size)).join('')}</${tag}>`:'')+
+   (v.took?`<button class="say">${line(TICK+'Taken',big.base[0],big.size)}${line(v.took,big.base[1],big.size,true)}</button>`:'')+
+   (v.time?`<p class="time">${v.time.replace(':','<em>:</em>')}</p>`:'')+
+   (v.words?`<svg class="quote" width="190" height="152" aria-hidden="true">${mark(0,v.loud[0])}${mark(94,v.loud[1])}</svg><p class="muse">${v.words.map(t=>`<span>${t}</span>`).join('')}</p>`:'')+
+   `<div class="corner"><b>${v.corner[0]}</b>${v.corner.slice(1).map(t=>`<i>${t}</i>`).join('')}</div>`+
+   (v.then?`<p class="then"${v.time?second(v.then):''}>${v.then}</p>`:'')+
+   (v.sky?`<p class="sky"><b>${v.sky[0]}</b> ${v.sky[1]}</p>`:'')+
+   `<p class="foot">${v.foot.map(t=>`<span>${t}</span>`).join('')}</p>`;
+  if(v.tap)b.querySelector('.say').onclick=()=>show(v.tap);
+  if(v.after)timer=setTimeout(()=>show(v.after),20000);
+}
+Promise.all([300,500,600,800].map(w=>document.fonts.load(w+' 40px Asap'))).then(()=>show(new URLSearchParams(location.search).get('state')||'home'));
+</script>
+</body>
+</html>
