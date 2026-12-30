@@ -31,7 +31,6 @@ git clone https://github.com/TokenNoJutsu/muse-on-echo.git
 cd muse-on-echo
 ```
 
-- The repo is private for now. If `git clone` is refused, accept the invitation on GitHub, run `brew install gh && gh auth login`, and try again.
 - Run `which timeout`. If it says `not found`, run `brew install coreutils`. Without it, step 2 never finds the Echo and doesn't say why.
 
 The commands in steps 2 to 5 run from this `muse-on-echo` folder.
